@@ -8,7 +8,7 @@ import (
 
 func SetupAuthRoutes(
 	router *gin.Engine,
-	authHandler *handlers.AuthHandler, jwtSecret string,
+	authHandler *handlers.AuthHandler, trainerHandler *handlers.TrainerHandler, jwtSecret string,
 ) {
 	// API version 1
 	api := router.Group("/v1")
@@ -19,6 +19,12 @@ func SetupAuthRoutes(
 		auth.POST("/register", authHandler.Register)
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/refresh", authHandler.Refresh)
+	}
+
+	// trainer routes
+	trainer := api.Group("/trainer")
+	{
+		trainer.POST("/register", trainerHandler.Register)
 	}
 
 	// protected routes

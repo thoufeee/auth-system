@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/thoufeee/auth-system/dto"
 	"github.com/thoufeee/auth-system/models"
 	"github.com/thoufeee/auth-system/repository"
@@ -20,7 +21,7 @@ var (
 	ErrUserInactive       = errors.New("user account is inactive")
 )
 
-// structure of auth service
+// structure of auth service >> for users
 type AuthService struct {
 	userRepo         *repository.UserRepository
 	refreshTokenRepo *repository.RefreshTokenRepository
@@ -72,9 +73,11 @@ func (s *AuthService) RegisterUser(
 	}
 
 	user := &models.User{
+		ID:           uuid.New(),
 		Name:         strings.TrimSpace(req.Name),
 		Email:        email,
 		Phone:        phone,
+		Age:          req.Age,
 		PasswordHash: string(hashedPassword),
 		Role:         constants.RoleUser,
 		Status:       string(constants.UserActive),
@@ -290,6 +293,7 @@ func (s *AuthService) Refresh(
 
 	// Preserve the original session expiry.
 	newTokenPair.RefreshExpiry = familyExpiry
+
 	//  Hash the new refresh token
 	newTokenHash := s.tokenService.HashRefreshToken(
 		newTokenPair.RefreshToken,

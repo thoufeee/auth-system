@@ -78,17 +78,24 @@ func main() {
 
 	tokenService := service.NewTokenService(jwtSecret)
 
+	// for users
 	authService := service.NewAuthService(
 		userRepo,
 		refreshTokenRepo,
 		tokenService,
 	)
 
+	// for trainers
+	trainerService := service.NewTrainerService(
+		userRepo, refreshTokenRepo, tokenService,
+	)
+
 	// Initialize handler
 	authHandler := handlers.NewAuthHandler(authService)
+	trainerHandler := handlers.NewTrainerHandler(trainerService)
 
 	// Register routes
-	routes.SetupAuthRoutes(router, authHandler, jwtSecret)
+	routes.SetupAuthRoutes(router, authHandler, trainerHandler, jwtSecret)
 
 	// 12. Start HTTP server
 	port := os.Getenv("APP_PORT")
