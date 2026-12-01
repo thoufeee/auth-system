@@ -10,7 +10,7 @@ import (
 // user model
 
 type User struct {
-	ID           uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	ID           uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	Name         string    `gorm:"not null" json:"name"`
 	Email        string    `gorm:"uniqueIndex;not null" json:"email"`
 	Age          int       `gorm:"not null" json:"age"`
