@@ -44,10 +44,16 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	user, err := h.authService.RegisterUser(ctx, req)
 	if err != nil {
 		switch {
-		case errors.Is(err, service.ErrUserExists):
+		case errors.Is(err, service.ErrUserMailExists):
 			c.JSON(response.StatusConflict, response.Error(
 				response.MsgConflict,
-				"Email or phone number already registered",
+				service.ErrUserMailExists.Error(),
+			))
+
+		case errors.Is(err, service.ErrUserPhoneExists):
+			c.JSON(response.StatusConflict, response.Error(
+				response.MsgConflict,
+				service.ErrUserPhoneExists.Error(),
 			))
 
 		default:
@@ -101,11 +107,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		authResponse.RefreshExpiry,
 	)
 
-	// Do not return either token in the response body.
 	c.JSON(http.StatusOK, response.Success(
 		"LOGIN_SUCCESS",
 		"Login successful",
-		authResponse.User,
+		authResponse,
 	))
 }
 
