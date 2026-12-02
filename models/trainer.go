@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
 
@@ -11,13 +12,13 @@ import (
 
 type Trainer struct {
 	ID     uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UserID uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"user_id"`
+	UserID uuid.UUID `gorm:"type:uuid;uniqueIndex;not null" json:"user_id"`
 
-	Bio             string   `gorm:"type:text" json:"bio"`
-	Specializations []string `gorm:"type:text[]" json:"specializations"`
-	ExperienceYears int      `json:"experience_years"`
+	Bio             string         `gorm:"type:text" json:"bio"`
+	Specializations pq.StringArray `gorm:"type:text[]" json:"specializations"`
+	ExperienceYears int            `json:"experience_years"`
 
-	Certifications []string `gorm:"type:text[]" json:"certifications"`
+	Certifications pq.StringArray `gorm:"type:text[]" json:"certifications"`
 
 	HourlyRate   float64 `gorm:"type:decimal(10,2)" json:"hourly_rate"`
 	ProfileImage string  `json:"profile_image"`

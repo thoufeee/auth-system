@@ -13,10 +13,12 @@ import (
 	"github.com/thoufeee/common-system/constants"
 	"github.com/thoufeee/common-system/middleware"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 var (
-	ErrUserExists         = errors.New("user already exists")
+	ErrUserMailExists     = errors.New("email already registered")
+	ErrUserPhoneExists    = errors.New("phone number already registered")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrUserInactive       = errors.New("user account is inactive")
 )
@@ -50,17 +52,33 @@ func (s *AuthService) RegisterUser(
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	phone := strings.TrimSpace(req.Phone)
 
-	// Check whether user already exists.
-	exists, err := s.userRepo.Exists(ctx, email, phone)
-	if err != nil {
-		logger.Error("registration failed during existence check", "error", err)
+	// Check email
+	_, err := s.userRepo.GetByEmail(ctx, email)
+
+	if err == nil {
+		logger.Warn("user registration rejected: email already exists")
+		return nil, ErrUserMailExists
+	}
+
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		logger.Error("failed to check user email", "error", err)
 		return nil, err
 	}
 
-	if exists {
-		logger.Warn("registration rejected: user already exists")
-		return nil, ErrUserExists
+	// Check phone
+	_, err = s.userRepo.GetByPhone(ctx, phone)
+
+	if err == nil {
+		logger.Warn("user registration rejected: phone already exists")
+		return nil, ErrUserPhoneExists
 	}
+
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		logger.Error("failed to check user phone", "error", err)
+		return nil, err
+	}
+
+	logger.Info("user email and phone validation successful")
 
 	// Hash password.
 	hashedPassword, err := bcrypt.GenerateFromPassword(

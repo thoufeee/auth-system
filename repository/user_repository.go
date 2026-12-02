@@ -42,7 +42,7 @@ func (r *UserRepository) Create(
 	return nil
 }
 
-// check the mail \\\
+// check the email \\\
 func (r *UserRepository) GetByEmail(
 	ctx context.Context,
 	email string,
@@ -98,32 +98,6 @@ func (r *UserRepository) GetByPhone(
 	}
 
 	return &user, nil
-}
-
-// check funcinality
-func (r *UserRepository) Exists(
-	ctx context.Context,
-	email string,
-	phone string,
-) (bool, error) {
-	logger := middleware.GetLogger(ctx)
-
-	var count int64
-
-	err := r.DB.WithContext(ctx).
-		Model(&models.User{}).
-		Where("email = ? OR phone = ?", email, phone).
-		Count(&count).Error
-
-	if err != nil {
-		logger.Error(
-			"failed to check existing user",
-			"error", err,
-		)
-		return false, err
-	}
-
-	return count > 0, nil
 }
 
 // to find the user
