@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/thoufeee/auth-system/dto"
 	"github.com/thoufeee/auth-system/models"
 	"github.com/thoufeee/auth-system/repository"
@@ -46,7 +47,7 @@ func (s *TrainerService) Register(
 
 	if err == nil {
 		logger.Warn("trainer registration rejected: email already exists")
-		return nil, errors.New("email already registered")
+		return nil, ErrUserMailExists
 	}
 
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -59,7 +60,7 @@ func (s *TrainerService) Register(
 
 	if err == nil {
 		logger.Warn("trainer registration rejected: phone already exists")
-		return nil, errors.New("phone number already registered")
+		return nil, ErrUserPhoneExists
 	}
 
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -101,9 +102,11 @@ func (s *TrainerService) Register(
 		}
 
 		trainer = models.Trainer{
+			ID:              uuid.New(),
 			UserID:          user.ID,
 			Bio:             req.Bio,
-			Specializations: req.Specializations,
+			Specializations: pq.StringArray(req.Specializations),
+			Certifications:  pq.StringArray(req.Certifications),
 			ExperienceYears: req.ExperienceYears,
 			HourlyRate:      req.HourlyRate,
 			Status:          constants.StatusPending,
