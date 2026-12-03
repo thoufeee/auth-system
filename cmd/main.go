@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
-	db "github.com/thoufeee/auth-system/DB"
+	db "github.com/thoufeee/auth-system/db"
 	"github.com/thoufeee/auth-system/handlers"
 	"github.com/thoufeee/auth-system/models"
 	"github.com/thoufeee/auth-system/repository"
@@ -19,10 +19,11 @@ import (
 func main() {
 
 	//  Load environment variables
-	if err := godotenv.Load("config/.env"); err != nil {
-		slog.Warn("Environment file not found; using system environment variables")
+	if os.Getenv("APP_ENV") != "production" {
+		if err := godotenv.Load("config/.env"); err != nil {
+			slog.Warn("Environment file not found; using system environment variables")
+		}
 	}
-
 	// Initialize structured logger
 	appLogger := middleware.NewLogger()
 	slog.SetDefault(appLogger)
@@ -62,6 +63,7 @@ func main() {
 	// Auto migrate models
 	if err := psqlDB.AutoMigrate(
 		&models.User{},
+		&models.Trainer{},
 	); err != nil {
 		slog.Error("Database migration failed", "error", err)
 		os.Exit(1)
