@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: auth-service-config
+
+data:
+  APP_ENV: "production"
+  APP_PORT: "8080"
+
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_USER: "FittechUser"
+  DB_NAME: "Fittech"
+  DB_SSLMODE: "disable"
+
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
