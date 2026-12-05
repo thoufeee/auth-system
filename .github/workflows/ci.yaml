@@ -1,5 +1,5 @@
 
-name: Auth Service CI
+name: Auth System CI/CD
 
 on:
   push:
@@ -10,8 +10,8 @@ on:
       - main
 
 jobs:
-  build:
-    name: Test and Build
+  build-and-push:
+    name: Test, Build and Push Docker Image
     runs-on: ubuntu-latest
 
     steps:
@@ -32,3 +32,22 @@ jobs:
 
       - name: Build application
         run: go build ./...
+
+      # Docker authentication
+      - name: Login to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Build and push Docker image
+      - name: Build and Push Docker Image
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/auth-system:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/auth-system:${{ github.sha }}
