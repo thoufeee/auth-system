@@ -42,6 +42,11 @@ func (s *TrainerService) Register(
 
 	logger := middleware.GetLogger(ctx)
 
+	if err := dto.ValidateRegistrationInput(req.Email, req.Phone, req.Password); err != nil {
+		logger.Warn("trainer registration validation failed", "error", err)
+		return nil, err
+	}
+
 	// Check email
 	_, err := s.userRepo.GetByEmail(ctx, req.Email)
 
