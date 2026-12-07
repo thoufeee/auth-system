@@ -21,22 +21,26 @@ var (
 	ErrUserPhoneExists    = errors.New("phone number already registered")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrUserInactive       = errors.New("user account is inactive")
+	ErrTrainerNotApproved = errors.New("trainer account is not approved")
 )
 
 // structure of auth service >> for users
 type AuthService struct {
 	userRepo         *repository.UserRepository
+	trainerRepo      *repository.TrainerRepository
 	refreshTokenRepo *repository.RefreshTokenRepository
 	tokenService     *TokenService
 }
 
 func NewAuthService(
 	userRepo *repository.UserRepository,
+	trainerRepo *repository.TrainerRepository,
 	refreshTokenRepo *repository.RefreshTokenRepository,
 	tokenService *TokenService,
 ) *AuthService {
 	return &AuthService{
 		userRepo:         userRepo,
+		trainerRepo:      trainerRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		tokenService:     tokenService,
 	}
@@ -51,6 +55,11 @@ func (s *AuthService) RegisterUser(
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	phone := strings.TrimSpace(req.Phone)
+
+	if err := dto.ValidateRegistrationInput(email, phone, req.Password); err != nil {
+		logger.Warn("user registration validation failed", "error", err)
+		return nil, err
+	}
 
 	// Check email
 	_, err := s.userRepo.GetByEmail(ctx, email)
@@ -133,6 +142,11 @@ func (s *AuthService) Login(
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	phone := strings.TrimSpace(req.Phone)
 
+	if err := dto.ValidateRegistrationInput(email, phone, req.Password); err != nil {
+		logger.Warn("user registration validation failed", "error", err)
+		return nil, err
+	}
+
 	// Exactly one identifier must be provided
 	if (email == "") == (phone == "") {
 		logger.Warn("login rejected: invalid login identifier")
@@ -174,6 +188,29 @@ func (s *AuthService) Login(
 			"user_id", user.ID,
 		)
 		return nil, ErrUserInactive
+	}
+
+	// Verify trainer approval status
+	if user.Role == constants.RoleTrainer {
+		trainer, err := s.trainerRepo.GetByUserID(ctx, user.ID)
+
+		if err != nil {
+			logger.Error(
+				"failed to retrieve trainer approval status",
+				"user_id", user.ID,
+				"error", err,
+			)
+			return nil, ErrTrainerNotApproved
+		}
+
+		if trainer.Status != constants.StatusAPPROVED {
+			logger.Warn(
+				"trainer login rejected: approval pending",
+				"user_id", user.ID,
+				"trainer_status", trainer.Status,
+			)
+			return nil, ErrTrainerNotApproved
+		}
 	}
 
 	// Generate access and refresh tokens
