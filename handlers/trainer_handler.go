@@ -43,7 +43,13 @@ func (h *TrainerHandler) Register(c *gin.Context) {
 
 	trainer, err := h.trainerService.Register(ctx, req)
 	if err != nil {
+		var valErr *dto.ValidationError
 		switch {
+		case errors.As(err, &valErr):
+			c.JSON(response.StatusBadRequest, response.Error(
+				response.MsgBadRequest,
+				valErr.Message,
+			))
 		case errors.Is(err, service.ErrUserMailExists):
 			c.JSON(response.StatusConflict, response.Error(
 				response.MsgConflict,
