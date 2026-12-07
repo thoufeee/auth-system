@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/thoufeee/auth-system/dto"
@@ -43,7 +42,13 @@ func (h *AuthHandler) Register(c *gin.Context) {
 
 	user, err := h.authService.RegisterUser(ctx, req)
 	if err != nil {
+		var valErr *dto.ValidationError
 		switch {
+		case errors.As(err, &valErr):
+			c.JSON(response.StatusBadRequest, response.Error(
+				response.MsgBadRequest,
+				valErr.Message,
+			))
 		case errors.Is(err, service.ErrUserMailExists):
 			c.JSON(response.StatusConflict, response.Error(
 				response.MsgConflict,
@@ -82,7 +87,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, response.Error(
+		c.JSON(response.StatusBadRequest, response.Error(
 			"INVALID_REQUEST",
 			"Invalid login request",
 		))
@@ -91,8 +96,16 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	authResponse, err := h.authService.Login(c.Request.Context(), req)
 	if err != nil {
+		if errors.Is(err, service.ErrTrainerNotApproved) {
+			c.JSON(response.StatusForbidden, response.Error(
+				"TRAINER_NOT_APPROVED",
+				"Trainer account is waiting for approval",
+			))
+			return
+		}
+
 		// Keep your existing error-to-HTTP-status mapping here.
-		c.JSON(http.StatusUnauthorized, response.Error(
+		c.JSON(response.StatusUnauthorized, response.Error(
 			"LOGIN_FAILED",
 			"Invalid credentials",
 		))
@@ -107,7 +120,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		authResponse.RefreshExpiry,
 	)
 
-	c.JSON(http.StatusOK, response.Success(
+	c.JSON(response.StatusOK, response.Success(
 		"LOGIN_SUCCESS",
 		"Login successful",
 		authResponse,
@@ -118,7 +131,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	refreshToken, err := c.Cookie(refreshCookieName)
 	if err != nil || refreshToken == "" {
-		c.JSON(http.StatusUnauthorized, response.Error(
+		c.JSON(response.StatusUnauthorized, response.Error(
 			"REFRESH_TOKEN_MISSING",
 			"Refresh token is missing",
 		))
@@ -132,7 +145,7 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	if err != nil {
 		clearAuthCookies(c)
 
-		c.JSON(http.StatusUnauthorized, response.Error(
+		c.JSON(response.StatusUnauthorized, response.Error(
 			"REFRESH_FAILED",
 			"Session expired. Please log in again",
 		))
@@ -164,7 +177,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	if err != nil || refreshToken == "" {
 		clearAuthCookies(c)
 
-		c.JSON(http.StatusOK, response.Error(
+		c.JSON(response.StatusOK, response.Error(
 			"LOGOUT_SUCCESS",
 			"Logged out successfully",
 		))
@@ -178,7 +191,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, response.Error(
+		c.JSON(response.StatusInternalServerError, response.Error(
 			"LOGOUT_FAILED",
 			"Unable to complete logout",
 		))
@@ -188,7 +201,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	// Clear access and refresh cookies.
 	clearAuthCookies(c)
 
-	c.JSON(http.StatusOK, response.Error(
+	c.JSON(response.StatusOK, response.Error(
 		"LOGOUT_SUCCESS",
 		"Logged out successfully",
 	))
@@ -200,7 +213,7 @@ func (h *AuthHandler) LogoutAll(c *gin.Context) {
 	userID := middleware.GetUserID(c.Request.Context())
 
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, response.Error(
+		c.JSON(response.StatusUnauthorized, response.Error(
 			"UNAUTHORIZED",
 			"Authentication required",
 		))
@@ -214,7 +227,7 @@ func (h *AuthHandler) LogoutAll(c *gin.Context) {
 	)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, response.Error(
+		c.JSON(response.StatusInternalServerError, response.Error(
 			"LOGOUT_FAILED",
 			"Unable to logout from all devices",
 		))
@@ -224,7 +237,7 @@ func (h *AuthHandler) LogoutAll(c *gin.Context) {
 	// Clear cookies on the current browser
 	clearAuthCookies(c)
 
-	c.JSON(http.StatusOK, response.Error(
+	c.JSON(response.StatusOK, response.Error(
 		"LOGOUT_ALL_SUCCESS",
 		"Logged out from all devices successfully",
 	))

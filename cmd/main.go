@@ -71,8 +71,11 @@ func main() {
 
 	slog.Info("Database migration completed")
 
-	// Initialize repository
+	// Initialize repository for user
 	userRepo := repository.NewUserRepository(psqlDB)
+
+	// Initialize repository for trainer
+	trainerRepo := repository.NewTrainerRepository(psqlDB)
 
 	refreshTokenRepo := repository.NewRefreshTokenRepository(
 		redisClient,
@@ -80,19 +83,20 @@ func main() {
 
 	tokenService := service.NewTokenService(jwtSecret)
 
-	// for users
+	// / Initialize service for user
 	authService := service.NewAuthService(
 		userRepo,
+		trainerRepo,
 		refreshTokenRepo,
 		tokenService,
 	)
 
-	// for trainers
+	// / Initialize service for trainers
 	trainerService := service.NewTrainerService(
 		userRepo, refreshTokenRepo, tokenService,
 	)
 
-	// Initialize handler
+	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(authService)
 	trainerHandler := handlers.NewTrainerHandler(trainerService)
 
