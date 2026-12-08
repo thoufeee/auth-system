@@ -103,7 +103,7 @@ func main() {
 	// Register routes
 	routes.SetupAuthRoutes(router, authHandler, trainerHandler, jwtSecret)
 
-	// 12. Start HTTP server
+	// Start HTTP server
 	port := os.Getenv("APP_PORT")
 	if port == "" {
 		port = "8080"

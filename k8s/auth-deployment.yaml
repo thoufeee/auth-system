@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: auth-system
-          image: thoufeeee/auth-system:1.0.0
+          image: thoufeeee/auth-system:1.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

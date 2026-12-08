@@ -9,7 +9,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/lib/pq v1.12.3
 	github.com/redis/go-redis/v9 v9.24.0
-	github.com/thoufeee/common-system v0.0.0-20261207152829-83a0eef069f1
+	github.com/thoufeee/common-system v1.0.0
 	golang.org/x/crypto v0.59.0
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
