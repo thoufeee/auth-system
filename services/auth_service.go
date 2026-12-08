@@ -142,11 +142,6 @@ func (s *AuthService) Login(
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	phone := strings.TrimSpace(req.Phone)
 
-	if err := dto.ValidateRegistrationInput(email, phone, req.Password); err != nil {
-		logger.Warn("user registration validation failed", "error", err)
-		return nil, err
-	}
-
 	// Exactly one identifier must be provided
 	if (email == "") == (phone == "") {
 		logger.Warn("login rejected: invalid login identifier")
