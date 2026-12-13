@@ -12,6 +12,7 @@ import (
 	"github.com/thoufeee/auth-system/repository"
 	"github.com/thoufeee/common-system/constants"
 	"github.com/thoufeee/common-system/middleware"
+	"github.com/thoufeee/common-system/nats"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
@@ -30,6 +31,7 @@ type AuthService struct {
 	trainerRepo      *repository.TrainerRepository
 	refreshTokenRepo *repository.RefreshTokenRepository
 	tokenService     *TokenService
+	outboxService    *OutboxService
 }
 
 func NewAuthService(
@@ -37,12 +39,14 @@ func NewAuthService(
 	trainerRepo *repository.TrainerRepository,
 	refreshTokenRepo *repository.RefreshTokenRepository,
 	tokenService *TokenService,
+	outboxService *OutboxService,
 ) *AuthService {
 	return &AuthService{
 		userRepo:         userRepo,
 		trainerRepo:      trainerRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		tokenService:     tokenService,
+		outboxService:    outboxService,
 	}
 }
 
@@ -110,8 +114,33 @@ func (s *AuthService) RegisterUser(
 		Status:       string(constants.UserActive),
 	}
 
-	if err := s.userRepo.Create(ctx, user); err != nil {
-		logger.Error("user registration failed", "error", err)
+	err = s.userRepo.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+
+		if err := tx.Create(user).Error; err != nil {
+			return fmt.Errorf("failed to create user: %w", err)
+		}
+
+		eventPayload := nats.UserCreatedPayload{
+			UserID: user.ID.String(),
+			Name:   user.Name,
+			Age:    user.Age,
+			Phone:  user.Phone,
+		}
+
+		if err := s.outboxService.CreateEvent(
+			ctx,
+			tx,
+			nats.SubjectUserCreated,
+			eventPayload,
+		); err != nil {
+			return fmt.Errorf("failed to create user outbox event: %w", err)
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		logger.Error("user registration transaction failed", "error", err)
 		return nil, err
 	}
 
