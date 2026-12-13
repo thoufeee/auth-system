@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -11,6 +12,7 @@ import (
 	"github.com/thoufeee/auth-system/repository"
 	"github.com/thoufeee/common-system/constants"
 	"github.com/thoufeee/common-system/middleware"
+	"github.com/thoufeee/common-system/nats"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
@@ -21,15 +23,20 @@ type TrainerService struct {
 	userRepo         *repository.UserRepository
 	refreshTokenRepo *repository.RefreshTokenRepository
 	tokenService     *TokenService
+	outboxService    *OutboxService
 }
 
-func NewTrainerService(userRepo *repository.UserRepository,
+func NewTrainerService(
+	userRepo *repository.UserRepository,
 	refreshTokenRepo *repository.RefreshTokenRepository,
-	tokenService *TokenService) *TrainerService {
+	tokenService *TokenService,
+	outboxService *OutboxService,
+) *TrainerService {
 	return &TrainerService{
 		userRepo:         userRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		tokenService:     tokenService,
+		outboxService:    outboxService,
 	}
 }
 
@@ -122,7 +129,30 @@ func (s *TrainerService) Register(
 			return err
 		}
 
+		// Create trainer registration event
+		eventPayload := nats.TrainerRegisteredPayload{
+			UserID:          user.ID.String(),
+			Name:            user.Name,
+			Age:             user.Age,
+			Phone:           user.Phone,
+			Bio:             trainer.Bio,
+			Specializations: []string(trainer.Specializations),
+			ExperienceYears: trainer.ExperienceYears,
+			Certifications:  []string(trainer.Certifications),
+			HourlyRate:      trainer.HourlyRate,
+		}
+
+		if err := s.outboxService.CreateEvent(
+			ctx,
+			tx,
+			nats.SubjectTrainerRegistered,
+			eventPayload,
+		); err != nil {
+			return fmt.Errorf("failed to create trainer outbox event: %w", err)
+		}
+
 		return nil
+
 	})
 
 	if err != nil {

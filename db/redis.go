@@ -3,35 +3,18 @@ package db
 import (
 	"context"
 	"fmt"
-	"os"
-	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/thoufeee/auth-system/config"
 )
 
 // redis connection
-func ConnectRedis() (*redis.Client, error) {
-	host := os.Getenv("REDIS_HOST")
-	port := os.Getenv("REDIS_PORT")
-	password := os.Getenv("REDIS_PASSWORD")
-
-	dbStr := os.Getenv("REDIS_DB")
-
-	db := 0
-
-	if dbStr != "" {
-		parsedDB, err := strconv.Atoi(dbStr)
-		if err != nil {
-			return nil, fmt.Errorf("invalid REDIS_DB: %w", err)
-		}
-		db = parsedDB
-	}
-
+func ConnectRedis(cfg *config.Config) (*redis.Client, error) {
 	client := redis.NewClient(&redis.Options{
-		Addr:         host + ":" + port,
-		Password:     password,
-		DB:           db,
+		Addr:         cfg.RedisHost + ":" + cfg.RedisPort,
+		Password:     cfg.RedisPassword,
+		DB:           cfg.RedisDB,
 		PoolSize:     10,
 		MinIdleConns: 2,
 	})
