@@ -125,6 +125,7 @@ func run() error {
 
 	trainerService := service.NewTrainerService(
 		userRepo,
+		trainerRepo,
 		refreshTokenRepo,
 		tokenService,
 		outboxService,
@@ -133,9 +134,10 @@ func run() error {
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(authService)
 	trainerHandler := handlers.NewTrainerHandler(trainerService)
+	internalHandler := handlers.NewInternalTrainerHandler(trainerService)
 
 	// Register routes
-	routes.SetupAuthRoutes(router, authHandler, trainerHandler, cfg.JWTSecret)
+	routes.SetupAuthRoutes(router, authHandler, trainerHandler, internalHandler, cfg.JWTSecret)
 
 	// Initialize Outbox Worker
 	outboxWorker := service.NewOutboxWorker(
