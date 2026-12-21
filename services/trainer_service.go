@@ -17,10 +17,16 @@ import (
 	"gorm.io/gorm"
 )
 
+// errors
+var (
+	ErrTrainerAlreadyProcessed = errors.New("trainer is already processed")
+)
+
 // trainer registration struct
 
 type TrainerService struct {
 	userRepo         *repository.UserRepository
+	trainerRepo      *repository.TrainerRepository
 	refreshTokenRepo *repository.RefreshTokenRepository
 	tokenService     *TokenService
 	outboxService    *OutboxService
@@ -28,12 +34,14 @@ type TrainerService struct {
 
 func NewTrainerService(
 	userRepo *repository.UserRepository,
+	trainerRepo *repository.TrainerRepository,
 	refreshTokenRepo *repository.RefreshTokenRepository,
 	tokenService *TokenService,
 	outboxService *OutboxService,
 ) *TrainerService {
 	return &TrainerService{
 		userRepo:         userRepo,
+		trainerRepo:      trainerRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		tokenService:     tokenService,
 		outboxService:    outboxService,
@@ -167,4 +175,119 @@ func (s *TrainerService) Register(
 	)
 
 	return &trainer, nil
+}
+
+// approve trainer
+func (s *TrainerService) ApproveTrainer(
+	ctx context.Context,
+	trainerID uuid.UUID,
+) error {
+	return s.updateTrainerStatus(
+		ctx,
+		trainerID,
+		"APPROVED",
+		nats.SubjectTrainerApproved,
+	)
+}
+
+// reject trainer
+func (s *TrainerService) RejectTrainer(
+	ctx context.Context,
+	trainerID uuid.UUID,
+) error {
+	return s.updateTrainerStatus(
+		ctx,
+		trainerID,
+		"REJECTED",
+		nats.SubjectTrainerRejected,
+	)
+}
+
+// update trainer status
+func (s *TrainerService) updateTrainerStatus(
+	ctx context.Context,
+	trainerID uuid.UUID,
+	newStatus string,
+	subject string,
+) error {
+	logger := middleware.GetLogger(ctx)
+
+	err := s.userRepo.DB.WithContext(ctx).Transaction(
+		func(tx *gorm.DB) error {
+			trainer, err := s.trainerRepo.GetByIDTx(
+				ctx,
+				tx,
+				trainerID,
+			)
+			if err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return repository.ErrTrainerNotFound
+				}
+				return fmt.Errorf("failed to retrieve trainer: %w", err)
+			}
+
+			if trainer.Status != "PENDING" {
+				return repository.ErrTrainerNotPending
+			}
+
+			if err := s.trainerRepo.UpdateStatusTx(
+				ctx,
+				tx,
+				trainerID,
+				newStatus,
+			); err != nil {
+				return err
+			}
+
+			payload := nats.TrainerStatusPayload{
+				UserID: trainer.UserID.String(),
+				Status: newStatus,
+			}
+
+			if err := s.outboxService.CreateEvent(
+				ctx,
+				tx,
+				subject,
+				payload,
+			); err != nil {
+				return fmt.Errorf("failed to create trainer status event: %w", err)
+			}
+
+			return nil
+		},
+	)
+
+	if err != nil {
+		logger.Error(
+			"trainer status update failed",
+			"trainer_id", trainerID,
+			"status", newStatus,
+			"error", err,
+		)
+		return err
+	}
+
+	logger.Info(
+		"trainer status updated successfully",
+		"trainer_id", trainerID,
+		"status", newStatus,
+		"subject", subject,
+	)
+
+	return nil
+}
+
+// list pending trainers
+func (s *TrainerService) ListPendingTrainers(
+	ctx context.Context,
+	limit int,
+	offset int,
+) ([]models.Trainer, int64, error) {
+
+	trainers, total, err := s.trainerRepo.ListPending(ctx, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to list pending trainers: %w", err)
+	}
+
+	return trainers, total, nil
 }
