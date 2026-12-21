@@ -3,12 +3,16 @@ package routes
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/thoufeee/auth-system/handlers"
+	"github.com/thoufeee/common-system/constants"
 	"github.com/thoufeee/common-system/middleware"
 )
 
 func SetupAuthRoutes(
 	router *gin.Engine,
-	authHandler *handlers.AuthHandler, trainerHandler *handlers.TrainerHandler, jwtSecret string,
+	authHandler *handlers.AuthHandler,
+	trainerHandler *handlers.TrainerHandler,
+	internalHandler *handlers.InternalTrainerHandler,
+	jwtSecret string,
 ) {
 	// API version 1
 	api := router.Group("/v1")
@@ -34,5 +38,18 @@ func SetupAuthRoutes(
 	{
 		protected.POST("/logout", authHandler.Logout)
 		protected.POST("/logout/all", authHandler.LogoutAll)
+	}
+
+	internal := router.Group("/internal")
+	internal.Use(
+		middleware.Authentication(jwtSecret),
+		middleware.RequireRoles(constants.RoleAdmin),
+	)
+
+	trainers := internal.Group("/trainers")
+	{
+		trainers.GET("/pending", internalHandler.ListPendingTrainers)
+		trainers.PUT("/:id/approve", internalHandler.ApproveTrainer)
+		trainers.PUT("/:id/reject", internalHandler.RejectTrainer)
 	}
 }
